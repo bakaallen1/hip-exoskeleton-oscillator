@@ -28,6 +28,7 @@
 
 /* Exported functions prototypes ---------------------------------------------*/
 void APP_Voice_Task(uint16_t dT_ms);
+void APP_Voice_RequestBatteryLevel(void);
 int32_t app_voice_enqueue(uint8_t voice_id);
 #ifdef __cplusplus
 }

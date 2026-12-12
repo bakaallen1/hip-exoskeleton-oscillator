@@ -26,8 +26,15 @@
 static uint8_t g_voice_queue[APP_VOICE_QUEUE_SIZE]={0};
 static uint8_t g_voice_queue_head=0;
 static uint8_t g_voice_queue_tail=0;
+/* 主循环提交请求，语音任务负责入队。 */
+static volatile uint8_t g_battery_level_pending = 0U;
 
 /* Function ------------------------------------------------------------------*/
+void APP_Voice_RequestBatteryLevel(void)
+{
+    g_battery_level_pending = 1U;
+}
+
 /**
 * @brief 向语音队列压入一条语音
 * @param voice_id 语音ID
@@ -83,7 +90,6 @@ void APP_Voice_Task(uint16_t dT_ms)
 {
     static uint8_t ready_delay_started = 0U;
     static uint32_t ready_tick = 0U;
-    static uint8_t startup_battery_announced = 0U;
 
     (void)dT_ms;
 
@@ -105,8 +111,8 @@ void APP_Voice_Task(uint16_t dT_ms)
         return;
     }
 
-    /* 收到电池数据后只入队一次，等待期间继续处理其他语音。 */
-    if (startup_battery_announced == 0U)
+    /* 收到电池数据后处理待播请求，等待期间继续处理其他语音。 */
+    if (g_battery_level_pending != 0U)
     {
         Battery_SendAlways_u battery;
 
@@ -118,7 +124,7 @@ void APP_Voice_Task(uint16_t dT_ms)
 
             if (app_voice_enqueue(voice_id) == LY_OK)
             {
-                startup_battery_announced = 1U;
+                g_battery_level_pending = 0U;
             }
         }
     }

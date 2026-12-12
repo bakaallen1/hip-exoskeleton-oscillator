@@ -7,6 +7,7 @@
 
 #include "HipExoApp.h"
 
+#include "APP_VOICE.h"
 #include "Device_FDCAN.h"
 #include "HipExo_BoardTest.h"
 #include "Sys.h"
@@ -403,6 +404,10 @@ static void HipExo_AoscUpdateAssistSwitch(uint32_t now)
         {
             HipExo_AoscDisableMotors();
             HipExo_AoscClearCalibration();
+        }
+        else
+        {
+            APP_Voice_RequestBatteryLevel();
         }
 
         (void)HipExo_AoscRestoreMotorPower(now, 1U);
