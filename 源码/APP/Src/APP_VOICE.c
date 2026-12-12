@@ -15,9 +15,12 @@
 /* Includes ------------------------------------------------------------------*/
 #include "APP_VOICE.h"
 #include "Sys.h"
+#include "Device_FDCAN.h"
 /* Define ------------------------------------------------------------------*/
 #define APP_VOICE_QUEUE_SIZE         15U
 #define APP_VOICE_READY_DELAY_MS     2000U
+#define APP_VOICE_BATTERY_LEVEL_MAX  100U
+#define APP_VOICE_ID_BATTERY_0       106U
 
 /* Variable ------------------------------------------------------------------*/
 static uint8_t g_voice_queue[APP_VOICE_QUEUE_SIZE]={0};
@@ -80,6 +83,7 @@ void APP_Voice_Task(uint16_t dT_ms)
 {
     static uint8_t ready_delay_started = 0U;
     static uint32_t ready_tick = 0U;
+    static uint8_t startup_battery_announced = 0U;
 
     (void)dT_ms;
 
@@ -99,6 +103,24 @@ void APP_Voice_Task(uint16_t dT_ms)
     if ((uint32_t)(HAL_GetTick() - ready_tick) < APP_VOICE_READY_DELAY_MS)
     {
         return;
+    }
+
+    /* 收到电池数据后只入队一次，等待期间继续处理其他语音。 */
+    if (startup_battery_announced == 0U)
+    {
+        Battery_SendAlways_u battery;
+
+        if ((fdcan_get_battery_data(&battery) == LY_OK) &&
+            (battery.data.bat_capacity <= APP_VOICE_BATTERY_LEVEL_MAX))
+        {
+            uint8_t voice_id = (battery.data.bat_capacity == 0U) ?
+                               APP_VOICE_ID_BATTERY_0 : battery.data.bat_capacity;
+
+            if (app_voice_enqueue(voice_id) == LY_OK)
+            {
+                startup_battery_announced = 1U;
+            }
+        }
     }
 
     app_voice_process_queue();
