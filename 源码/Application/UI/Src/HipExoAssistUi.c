@@ -8,6 +8,8 @@
 #define ASSIST_UI_LEVEL_COUNT             4U
 #define ASSIST_UI_MOTOR_MODE_COMFORT      0U
 #define ASSIST_UI_SEND_INTERVAL_MS       30U
+#define ASSIST_UI_BOOT_OFF_RETRIES        5U
+#define ASSIST_UI_BOOT_OFF_INTERVAL_MS    1000U
 #define ASSIST_UI_MAIN_LED_OFF             0U
 #define ASSIST_UI_MAIN_LED_BLINK           1U
 #define ASSIST_UI_MAIN_LED_ON              2U
@@ -97,6 +99,7 @@ void HipExoAssistUi_Init(HipExoAssistUi_Handle *handle,
     }
     handle->level_scale = assist_ui_scale(handle, handle->level);
     handle->state = HIP_EXO_ASSIST_UI_OFF_LEFT;
+    handle->boot_off_retries = ASSIST_UI_BOOT_OFF_RETRIES;
     handle->effective_on = ASSIST_UI_UNKNOWN_U8;
     handle->main_led_state = ASSIST_UI_UNKNOWN_U8;
     assist_ui_set_main_led(handle, ASSIST_UI_MAIN_LED_OFF);
@@ -119,6 +122,11 @@ void HipExoAssistUi_Service(HipExoAssistUi_Handle *handle,
     if (input->assist_enabled != handle->effective_on)
     {
         handle->effective_on = input->assist_enabled;
+        if (input->assist_enabled != 0U)
+        {
+            /* 首次开启后取消补发，后续关机沿用原流程。 */
+            handle->boot_off_retries = 0U;
+        }
         handle->prepared = 0U;
         handle->state = (input->assist_enabled != 0U) ?
             HIP_EXO_ASSIST_UI_ON_BRIGHT_LEFT : HIP_EXO_ASSIST_UI_OFF_LEFT;
@@ -155,6 +163,17 @@ void HipExoAssistUi_Service(HipExoAssistUi_Handle *handle,
 
     switch (handle->state)
     {
+        case HIP_EXO_ASSIST_UI_OFF_IDLE:
+            /* 电驱初始化可能覆盖早期亮度设置，按上次右侧发送时间限次补发。 */
+            if ((handle->boot_off_retries > 0U) &&
+                ((input->now_ms - handle->last_send_tick_ms) >=
+                 ASSIST_UI_BOOT_OFF_INTERVAL_MS))
+            {
+                handle->boot_off_retries--;
+                handle->state = HIP_EXO_ASSIST_UI_OFF_LEFT;
+            }
+            break;
+
         case HIP_EXO_ASSIST_UI_OFF_LEFT:
             send_result = User_Motor_SetBrightnessNoWait(USER_MOTOR_LEFT, 0U);
             if (send_result >= 0)

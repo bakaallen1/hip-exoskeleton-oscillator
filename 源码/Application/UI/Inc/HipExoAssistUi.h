@@ -51,6 +51,7 @@ typedef struct
     uint8_t effective_on;
     uint8_t main_led_state;
     uint8_t feedback_online;
+    uint8_t boot_off_retries;
     uint32_t ready_tick_ms;
     uint32_t last_send_tick_ms;
 } HipExoAssistUi_Handle;
