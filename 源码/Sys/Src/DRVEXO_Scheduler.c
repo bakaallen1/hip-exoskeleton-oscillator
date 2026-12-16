@@ -7,6 +7,7 @@
 #include "DRVEXO_IMU.h"
 #include "Sys.h"
 #include "Vofa_Info.h"
+#include "User_Link.h"
 
 static TaskTCB_t xStaticTaskTCBPool[MAX_STATIC_TASK_NUM] = {0};
 TaskTCB_t *pxTaskListHead = NULL;
@@ -282,7 +283,12 @@ void Scheduler_Init(void)
      Scheduler_CreateStaticTask(APP_FDCAN_Task,   "FDCAN",   1, 21, &FDCANHandle);
 
 #if (VOFA_INFO == 1U)
+#if (USER_LINK_PROTOCOL == 1U)
+     User_Link_Init();
+     if (Scheduler_CreateStaticTask(User_Link_Task, "LINK", 10, 22, &VofaInfoHandle) != pdPASS)
+#else
      if (Scheduler_CreateStaticTask(Vofa_Info_Task, "VOFA", 10, 22, &VofaInfoHandle) != pdPASS)
+#endif
      {
          sys_err.Vofa_Info_task_err_cnt++;
      }

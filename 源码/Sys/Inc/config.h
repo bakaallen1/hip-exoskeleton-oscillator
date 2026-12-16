@@ -23,6 +23,7 @@ extern "C" {
 /* Private defines -----------------------------------------------------------*/
 
 #define VOFA_INFO       1U
+#define USER_LINK_PROTOCOL 1U   /* USART1 输出格式：1 为 Jetson 报文协议（PROTOCOL.md），0 为 VOFA+ JustFloat 75 通道 */
 #define USRCONFIG_CLEAR_MAGIC_FLAG   0U
 #define LOWPOWER_FLAG_DEBUG          0U
 #define TEST_IN                      0U     //跳过检测

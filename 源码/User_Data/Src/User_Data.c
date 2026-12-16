@@ -190,7 +190,8 @@ int32_t User_UART_Send(const float *channel_data, uint16_t channel_count)
         sys_err.User_UART_tx_err_cnt++;
         return -LY_ERR_NOT_READY;
     }
-    if(HAL_UART_GetState(huart) != HAL_UART_STATE_READY)
+    /* 只看发送状态：HAL_UART_GetState 会把接收进行中也算作忙 */
+    if(huart->gState != HAL_UART_STATE_READY)
     {
         sys_err.User_UART_tx_err_cnt++;
         return -LY_ERR_BUSY;

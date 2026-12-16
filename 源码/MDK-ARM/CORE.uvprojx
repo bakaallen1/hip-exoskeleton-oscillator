@@ -768,6 +768,11 @@
               <FileType>1</FileType>
               <FilePath>..\Sys\Src\Vofa_Info.c</FilePath>
             </File>
+            <File>
+              <FileName>User_Link.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Sys\Src\User_Link.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
