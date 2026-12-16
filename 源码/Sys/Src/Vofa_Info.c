@@ -14,10 +14,13 @@
 
 #include <string.h>
 
-/* 调试帧前段为传感器与电机通道，后段为控制状态与挡位信息。 */
-#define VOFA_INFO_CH_COUNT 66U
+/* 调试帧前段为传感器与电机通道，中段为控制状态与挡位信息，
+ * 末段（66 起）为帧计数器和 IMU 六轴，供上位机检查丢帧和做步态预测。 */
+#define VOFA_INFO_CH_COUNT 75U
+#define VOFA_INFO_COUNTER_MASK 0xFFFFFFU   /* float 在 2^24 以内可精确表示整数 */
 
 static float s_vofa_channel[VOFA_INFO_CH_COUNT];
+static uint32_t s_vofa_frame_count = 0U;
 
 /* 周期发送一帧 VOFA+ JustFloat 数据。
  *
@@ -42,13 +45,19 @@ static float s_vofa_channel[VOFA_INFO_CH_COUNT];
  *  39/40/41 共模/单腿/IMU掉落标志
  *  42/43 实际下发左右力矩_Nm（人体坐标，和3/4速度可直接相乘）
  *  44 IMU角速度包络_dps，45 IMU三轴角速度原始绝对值和_dps
- *  46 固件版本号（固定51.0），47/48 左右原始Hopf相位_rad
+ *  46 固件版本号（固定52.0），47/48 左右原始Hopf相位_rad
  *  49 命令相位误差_rad，50 相位修正速率_rad_s，51 差模运动半径_rad
  *  52 振荡器数值失效累计次数，53 差模运动丢失标志
  *  54 自激振荡组合标志，55 自激振荡确认进度_0~1
  *  56/57 当前挡位/倍率，58 起步动作采集（含停后快速重启）
  *  59 本轮正常步态已建立，60 PLL追赶早停确认进度_0~1
  *  61/62 左右电驱挡位回报，63 换挡计数，64 UI状态，65主板灯状态
+ *
+ * 所有模式（含板测和干跑）末尾统一追加：
+ *  66 帧计数器（本任务每调用一次加1，发送失败也计数，按 2^24 回绕）
+ *  67 用户串口发送失败累计次数，68 IMU 数据更新计数器
+ *  69/70/71 主IMU加速度 x/y/z_g（机体坐标，已做安装矩阵和比例零偏补偿）
+ *  72/73/74 主IMU角速度 x/y/z_dps（机体坐标，已扣动态零偏，未扣站立零点）
  */
 void Vofa_Info_Task(uint16_t dT_ms)
 {
@@ -202,7 +211,7 @@ void Vofa_Info_Task(uint16_t dT_ms)
         s_vofa_channel[43] = debug.sent_right_human_torque_nm;
         s_vofa_channel[44] = debug.start_stop_debug.imu_envelope_dps;
         s_vofa_channel[45] = gyro_energy;
-        s_vofa_channel[46] = 51.0f;
+        s_vofa_channel[46] = 52.0f;
         s_vofa_channel[47] = (coupled != 0U) ?
                              debug.aosc.debug_left_raw_phase : 0.0f;
         s_vofa_channel[48] = (coupled != 0U) ?
@@ -240,6 +249,23 @@ void Vofa_Info_Task(uint16_t dT_ms)
     {
         s_vofa_channel[48] = (float)debug.left_feedback_age_ms;
         s_vofa_channel[49] = (float)debug.right_feedback_age_ms;
+    }
+
+    s_vofa_frame_count++;
+    s_vofa_channel[66] = (float)(s_vofa_frame_count & VOFA_INFO_COUNTER_MASK);
+    s_vofa_channel[67] = (float)(sys_err.User_UART_tx_err_cnt & VOFA_INFO_COUNTER_MASK);
+    {
+        /* IMU 任务优先级较低、可能被本任务打断，短暂关中断以取到同一次更新的三轴值。 */
+        const uint32_t primask = __get_PRIMASK();
+        __disable_irq();
+        s_vofa_channel[68] = (float)(User_IMU_Update_Count & VOFA_INFO_COUNTER_MASK);
+        s_vofa_channel[69] = User_IMU_Data.user_acc.x;
+        s_vofa_channel[70] = User_IMU_Data.user_acc.y;
+        s_vofa_channel[71] = User_IMU_Data.user_acc.z;
+        s_vofa_channel[72] = User_IMU_Data.user_gyro.x;
+        s_vofa_channel[73] = User_IMU_Data.user_gyro.y;
+        s_vofa_channel[74] = User_IMU_Data.user_gyro.z;
+        __set_PRIMASK(primask);
     }
 
     if (User_UART_Send(s_vofa_channel, VOFA_INFO_CH_COUNT) < 0)

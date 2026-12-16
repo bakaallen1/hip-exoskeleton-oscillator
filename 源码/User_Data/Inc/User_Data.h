@@ -100,6 +100,7 @@ extern struct User_Barometer_data_t User_Barometer_Data;
 extern struct User_Motor_temperature_t User_Motor_Temperature;
 extern struct User_Motor_data_t User_Motor_Data;
 extern volatile uint8_t User_Battery_Level;
+extern volatile uint32_t User_IMU_Update_Count;   /* 每次刷新 IMU 快照加1，供串口检查数据是否更新 */
 
 /* Exported functions prototypes ---------------------------------------------*/
 void User_IMU_Data_Update(void);

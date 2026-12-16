@@ -65,6 +65,7 @@ struct User_Motor_temperature_t User_Motor_Temperature = {
 };
 struct User_Motor_data_t User_Motor_Data = {0};
 volatile uint8_t User_Battery_Level = 0U;
+volatile uint32_t User_IMU_Update_Count = 0U;
 
 /* Function ------------------------------------------------------------------*/
 
@@ -93,6 +94,7 @@ void User_IMU_Data_Update(void)
     User_IMU_Data.user_quaternion.x = quaternion.element.x;
     User_IMU_Data.user_quaternion.y = quaternion.element.y;
     User_IMU_Data.user_quaternion.z = quaternion.element.z;
+    User_IMU_Update_Count++;
 }
 
 /**

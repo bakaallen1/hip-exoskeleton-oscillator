@@ -28,7 +28,7 @@ extern "C" {
 /* Exported extern variables -------------------------------------------------*/
 
 /* Exported functions prototypes ---------------------------------------------*/
-/* 周期发送控制、启停和挡位调试数据；当前布局共 66 个通道。 */
+/* 周期发送控制、启停和挡位调试数据；当前布局共 75 个通道（66 起为帧计数器和 IMU 六轴）。 */
 void Vofa_Info_Task(uint16_t dT_ms);
 
 #ifdef __cplusplus
