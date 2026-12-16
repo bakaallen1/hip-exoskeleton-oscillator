@@ -29,7 +29,7 @@
 #define LINK_SOF1              0x55U
 #define LINK_MAX_DATA          64U
 #define LINK_OVERHEAD          7U
-#define LINK_FIRMWARE_VERSION  53U
+#define LINK_FIRMWARE_VERSION  54U
 
 #define LINK_ID_HIP            0x10U
 #define LINK_ID_IMU            0x11U
@@ -64,7 +64,11 @@ static uint8_t s_rx_chunk[LINK_RX_CHUNK_SIZE];
 static volatile uint8_t s_rx_ring[LINK_RX_RING_SIZE];
 static volatile uint16_t s_rx_head;           /* 只由中断写 */
 static volatile uint16_t s_rx_tail;           /* 只由发送任务写 */
-static volatile uint32_t s_rx_uart_errors;    /* 串口错误、环形缓冲溢出、重启接收失败 */
+static volatile uint32_t s_rx_uart_errors;    /* 串口错误、环形缓冲溢出、重启接收失败的总数 */
+static volatile uint32_t s_rx_overrun;        /* 溢出（ORE）：中断来不及取走字节 */
+static volatile uint32_t s_rx_frame_errors;   /* 帧错误（FE）：常见于波特率偏差 */
+static volatile uint32_t s_rx_noise_errors;   /* 噪声（NE）：常见于线路干扰 */
+static volatile uint32_t s_rx_ring_full;      /* 环形缓冲满：发送任务处理不及时 */
 static uint8_t s_link_started;
 
 static uint8_t s_frame[LINK_OVERHEAD + LINK_MAX_DATA];
@@ -145,6 +149,7 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
         if (next == s_rx_tail)
         {
             s_rx_uart_errors++;
+            s_rx_ring_full++;
             break;
         }
         s_rx_ring[s_rx_head] = s_rx_chunk[i];
@@ -161,6 +166,9 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
         return;
     }
     s_rx_uart_errors++;
+    if ((huart->ErrorCode & HAL_UART_ERROR_ORE) != 0U) { s_rx_overrun++; }
+    if ((huart->ErrorCode & HAL_UART_ERROR_FE) != 0U) { s_rx_frame_errors++; }
+    if ((huart->ErrorCode & HAL_UART_ERROR_NE) != 0U) { s_rx_noise_errors++; }
     if (huart->RxState == HAL_UART_STATE_READY)
     {
         link_rx_restart();
@@ -251,6 +259,12 @@ void User_Link_Init(void)
     s_rx_tail = 0U;
     s_frame_len = 0U;
     s_link_started = 1U;
+    /* CubeMX 默认关闭 FIFO，收到的字节须在 21.7 us 内取走；同优先级的电机 CAN、DMA 中断会造成溢出。
+     * 打开 8 字节接收 FIFO，可容忍约 170 us 的中断延迟。 */
+    if (HAL_UARTEx_EnableFifoMode(&huart1) != HAL_OK)
+    {
+        s_rx_uart_errors++;
+    }
     link_rx_restart();
 }
 
@@ -334,7 +348,11 @@ void User_Link_Task(uint16_t dT_ms)
         put_u32(&d[16], s_rx_crc_errors);
         put_u32(&d[20], s_rx_seq_gaps);
         put_u32(&d[24], s_rx_uart_errors);
-        link_put(LINK_ID_STATUS, d, 28U);
+        put_u32(&d[28], s_rx_overrun);
+        put_u32(&d[32], s_rx_frame_errors);
+        put_u32(&d[36], s_rx_noise_errors);
+        put_u32(&d[40], s_rx_ring_full);
+        link_put(LINK_ID_STATUS, d, 44U);
     }
 
     /* 0x1F 诊断，10 Hz，三页轮发：VOFA 23–65 号通道 */

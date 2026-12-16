@@ -45,7 +45,7 @@ static uint32_t s_vofa_frame_count = 0U;
  *  39/40/41 共模/单腿/IMU掉落标志
  *  42/43 实际下发左右力矩_Nm（人体坐标，和3/4速度可直接相乘）
  *  44 IMU角速度包络_dps，45 IMU三轴角速度原始绝对值和_dps
- *  46 固件版本号（固定53.0），47/48 左右原始Hopf相位_rad
+ *  46 固件版本号（固定54.0），47/48 左右原始Hopf相位_rad
  *  49 命令相位误差_rad，50 相位修正速率_rad_s，51 差模运动半径_rad
  *  52 振荡器数值失效累计次数，53 差模运动丢失标志
  *  54 自激振荡组合标志，55 自激振荡确认进度_0~1
@@ -206,7 +206,7 @@ void Vofa_Info_Fill(const HipExoControl_DebugSnapshot *debug, float *ch)
         ch[43] = debug->sent_right_human_torque_nm;
         ch[44] = debug->start_stop_debug.imu_envelope_dps;
         ch[45] = gyro_energy;
-        ch[46] = 53.0f;
+        ch[46] = 54.0f;
         ch[47] = (coupled != 0U) ?
                              debug->aosc.debug_left_raw_phase : 0.0f;
         ch[48] = (coupled != 0U) ?
