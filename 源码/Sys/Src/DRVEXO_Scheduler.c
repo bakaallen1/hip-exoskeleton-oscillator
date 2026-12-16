@@ -282,7 +282,7 @@ void Scheduler_Init(void)
      Scheduler_CreateStaticTask(APP_FDCAN_Task,   "FDCAN",   1, 21, &FDCANHandle);
 
 #if (VOFA_INFO == 1U)
-     if (Scheduler_CreateStaticTask(Vofa_Info_Task, "VOFA", 20, 22, &VofaInfoHandle) != pdPASS)
+     if (Scheduler_CreateStaticTask(Vofa_Info_Task, "VOFA", 10, 22, &VofaInfoHandle) != pdPASS)
      {
          sys_err.Vofa_Info_task_err_cnt++;
      }
